@@ -4,6 +4,7 @@
 # To learn more about testing, see https://canonical.com/juju/docs/ops/latest/explanation/testing/
 
 import dataclasses
+import shlex
 
 import ops
 import pytest
@@ -386,6 +387,31 @@ def test_proxy_configs_reach_the_workload():
     assert environment["https_proxy"] == PROXY_URL
     assert environment["HTTP_PROXY"] == ""
     assert environment["NO_PROXY"] == "10.0.0.0/8,localhost"
+
+
+def test_proxy_configs_reach_the_cli_service():
+    """Test that the proxy configs of the model are CLI options of the proxy-cli service."""
+    # Arrange:
+    ctx = testing.Context(BooCharm)
+    container = testing.Container("some-container", can_connect=True)
+    proxy_config = testing.ProxyConfig(
+        https=PROXY_URL,
+        no=("localhost", "10.0.0.0/8"),
+    )
+    state_in = testing.State(
+        containers={container},
+        model=testing.Model(proxy_config=proxy_config),
+    )
+
+    # Act:
+    state_out = ctx.run(ctx.on.pebble_ready(container), state_in)
+
+    # Assert:
+    plan = state_out.get_container("some-container").plan
+    command = shlex.split(plan.services["proxy-cli"].command)
+    assert f"--https-proxy={PROXY_URL}" in command
+    assert "--no-proxy=10.0.0.0/8,localhost" in command
+    assert not any(arg.startswith("--http-proxy") for arg in command)
 
 
 def test_removed_proxy_configs_are_cleared():

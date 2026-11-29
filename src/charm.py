@@ -7,6 +7,7 @@
 import datetime
 import logging
 import secrets
+import shlex
 import time
 import urllib.error
 
@@ -20,6 +21,28 @@ logger = logging.getLogger(__name__)
 SERVICE_NAME = "fastapi"  # Name of Pebble service that runs in the workload container.
 # Other pods must be able to reach the workload through its Service.
 WORKLOAD_COMMAND = "/bin/uvicorn api_demo_server.app:app --host 0.0.0.0 --port 8000"
+
+# A tiny workload that reads the proxy configs from CLI options (not from environment variables)
+# and reports the value of --https-proxy over HTTP. It stands in for a real workload.
+PROXY_CLI_SCRIPT = """
+import sys
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+options = dict(arg.split("=", 1) for arg in sys.argv[1:] if arg.startswith("--") and "=" in arg)
+body = options.get("--https-proxy", "").encode()
+
+
+class Handler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200)
+        self.send_header("Content-Type", "text/plain; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+
+HTTPServer(("0.0.0.0", 8081), Handler).serve_forever()
+"""
 
 # This charm demonstrates the two independent roles a charm plays with Juju secrets.
 # The two secrets below are unrelated: one is observed, the other is owned.
@@ -46,13 +69,22 @@ class BooCharm(ops.CharmBase):
         framework.observe(self.on.secret_expired, self._on_secret_expired)
         framework.observe(self.on.secret_remove, self._on_secret_remove)
         framework.observe(self.on["show-proxy"].action, self._on_show_proxy)
+        framework.observe(self.on["show-proxy-cli"].action, self._on_show_proxy_cli)
 
     def _on_show_proxy(self, event: ops.ActionEvent) -> None:
+        """Report the proxy that the proxy-display service got from its environment."""
+        self._report_proxy(event, 8080)
+
+    def _on_show_proxy_cli(self, event: ops.ActionEvent) -> None:
+        """Report the proxy that the proxy-cli service got from its CLI options."""
+        self._report_proxy(event, 8081)
+
+    def _report_proxy(self, event: ops.ActionEvent, port: int) -> None:
         for attempt in range(3):  # In general, allow more attempts for a complex workload.
             if attempt:
                 time.sleep(2**attempt)  # If not first attempt, retry with exponential back-off.
             try:
-                proxy = boo.get_proxy(8080)
+                proxy = boo.get_proxy(port)
                 break
             except urllib.error.HTTPError as error:
                 error.close()  # Prevent a file handle leak.
@@ -95,10 +127,23 @@ class BooCharm(ops.CharmBase):
             "no_proxy": no_proxy,
         }
 
-    def _get_pebble_layer(self, proxy_env: dict[str, str]) -> ops.pebble.Layer:
-        """Build the Pebble layer with the workload and proxy-display services.
+    def _get_proxy_cli_command(self) -> str:
+        """Build the command of the proxy-cli service, with the proxy configs as CLI options."""
+        proxy = self.model.proxy_config
+        args = ["python3", "-c", PROXY_CLI_SCRIPT]
+        if proxy.http:
+            args.append(f"--http-proxy={proxy.http}")
+        if proxy.https:
+            args.append(f"--https-proxy={proxy.https}")
+        if proxy.no:
+            args.append(f"--no-proxy={','.join(sorted(proxy.no))}")
+        return shlex.join(args)
 
-        Both services get the proxy configs of the model as environment variables.
+    def _get_pebble_layer(self, proxy_env: dict[str, str]) -> ops.pebble.Layer:
+        """Build the Pebble layer with the workload, proxy-display and proxy-cli services.
+
+        The workload and proxy-display services get the proxy configs of the model as environment
+        variables. The proxy-cli service gets them as CLI options.
         """
         proxy_server_command = (
             "python3 -c 'import os; "
@@ -128,6 +173,11 @@ class BooCharm(ops.CharmBase):
                         "command": proxy_server_command,
                         "startup": "enabled",
                         "environment": proxy_env,
+                    },
+                    "proxy-cli": {
+                        "override": "replace",
+                        "command": self._get_proxy_cli_command(),
+                        "startup": "enabled",
                     },
                 },
             }

@@ -79,6 +79,9 @@ actions:
       or to recover a workload that has stopped responding.
   show-proxy:
     description: asdfasdf
+  show-proxy-cli:
+    description: |
+      Return the HTTPS proxy that the proxy-cli service received as a CLI option.
 
 # Your workload's containers.
 # https://documentation.ubuntu.com/charmcraft/stable/reference/files/charmcraft-yaml-file/#containers
