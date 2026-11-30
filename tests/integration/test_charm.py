@@ -26,8 +26,35 @@ def test_deploy(charm: pathlib.Path, juju: jubilant.Juju):
         "some-container-image": METADATA["resources"]["some-container-image"]["upstream-source"]
     }
     juju.deploy(charm, app="boo", resources=resources)
-    # Purposely trigger a wait error
+
+
+def test_wait_success(charm: pathlib.Path, juju: jubilant.Juju):
+    juju.wait(jubilant.all_active)
+
+
+# Purposely trigger a timeout after fetching status, with a named ready condition.
+def test_wait_timeout_named_ready(charm: pathlib.Path, juju: jubilant.Juju):
     juju.wait(jubilant.all_blocked, timeout=10)
+
+
+# Purposely trigger a timeout after fetching status, with a lambda ready condition.
+def test_wait_timeout_lambda_ready(charm: pathlib.Path, juju: jubilant.Juju):
+    juju.wait(lambda status: False, timeout=10)
+
+
+# Purposely trigger WaitError with a named error condition.
+def test_wait_error_named_error(charm: pathlib.Path, juju: jubilant.Juju):
+    juju.wait(jubilant.all_blocked, error=jubilant.all_active)
+
+
+# Purposely trigger WaitError with a lambda error condition.
+def test_wait_error_lambda_error(charm: pathlib.Path, juju: jubilant.Juju):
+    juju.wait(jubilant.all_blocked, error=lambda status: True)
+
+
+# Purposely trigger a timeout before fetching any status.
+def test_wait_timeout_without_status(charm: pathlib.Path, juju: jubilant.Juju):
+    juju.wait(jubilant.all_active, timeout=0)
 
 
 # def test_restart(charm: pathlib.Path, juju: jubilant.Juju):

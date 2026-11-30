@@ -667,7 +667,7 @@ wheels = [
 [[package]]
 name = "jubilant"
 version = "1.14.0"
-source = { git = "https://github.com/tromai/jubilant?rev=feat%2Fwait-status-ci-group#1d8d39a07b517a51140d97f925a66213724fa267" }
+source = { git = "https://github.com/tromai/jubilant?rev=feat%2Fwait-status-ci-group#7e391ddcd93a6f8539daf97bad3f87ebdec77026" }
 dependencies = [
     { name = "pyyaml" },
 ]
