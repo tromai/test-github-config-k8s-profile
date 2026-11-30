@@ -26,53 +26,81 @@ def test_deploy(charm: pathlib.Path, juju: jubilant.Juju):
         "some-container-image": METADATA["resources"]["some-container-image"]["upstream-source"]
     }
     juju.deploy(charm, app="boo", resources=resources)
+
+
+def test_wait_success(charm: pathlib.Path, juju: jubilant.Juju):
     juju.wait(jubilant.all_active)
 
 
-def test_restart(charm: pathlib.Path, juju: jubilant.Juju):
-    """Restart the workload with the restart action."""
-    juju.run("boo/0", "restart")
+# Purposely trigger a timeout after fetching status, with a named ready condition.
+def test_wait_timeout_named_ready(charm: pathlib.Path, juju: jubilant.Juju):
+    juju.wait(jubilant.all_blocked, timeout=10)
 
 
-def test_app_managed_secret_created(charm: pathlib.Path, juju: jubilant.Juju):
-    """Check that the charm created the app-managed workload password on pebble-ready."""
-    labels = [secret.label for secret in juju.secrets()]
-    assert "workload-password" in labels, (
-        "Expected the charm to create a 'workload-password' app secret on start. "
-        "Check that the leader unit ran pebble-ready successfully."
-    )
+# Purposely trigger a timeout after fetching status, with a lambda ready condition.
+def test_wait_timeout_lambda_ready(charm: pathlib.Path, juju: jubilant.Juju):
+    juju.wait(lambda status: False, timeout=10)
 
 
-def test_user_secret(charm: pathlib.Path, juju: jubilant.Juju):
-    """Test that the charm resolves a user-provided api-token secret."""
-    # Create a user secret with a 'token' key, grant the charm access, and
-    # point the charm at it.
-    secret_uri = juju.add_secret("test-api-token", {"token": "shortvalue"})
-    juju.grant_secret(secret_uri, "boo")
-    juju.config("boo", {"api-token": secret_uri})
-    juju.wait(jubilant.all_active)
-
-    # The charm logs the length of the token it resolved.
-    assert "api-token resolved (10 chars)" in juju.debug_log()
-
-    # Act — add a new revision of the same secret. Juju notifies the charm with
-    # a secret-changed event, and the charm re-reads the content.
-    juju.update_secret(secret_uri, {"token": "a-much-longer-token-value"})
-    juju.wait(jubilant.all_active)
-
-    # Assert — the charm picked up the new revision, not the original one.
-    assert "api-token resolved (25 chars)" in juju.debug_log()
-
-    # Clean up: reset the config option so subsequent tests start clean.
-    juju.config("boo", reset=["api-token"])
-    juju.wait(jubilant.all_active)
+# Purposely trigger WaitError with a named error condition.
+def test_wait_error_named_error(charm: pathlib.Path, juju: jubilant.Juju):
+    juju.wait(jubilant.all_blocked, error=jubilant.all_active)
 
 
-# If you implement boo.get_version in the charm source,
-# remove the @pytest.mark.skip line to enable this test.
-# Alternatively, remove this test if you don't need it.
-@pytest.mark.skip(reason="boo.get_version is not implemented")
-def test_workload_version_is_set(charm: pathlib.Path, juju: jubilant.Juju):
-    """Check that the correct version of the workload is running."""
-    version = juju.status().apps["boo"].version
-    assert version == "3.14"  # Replace 3.14 by the expected version of the workload.
+# Purposely trigger WaitError with a lambda error condition.
+def test_wait_error_lambda_error(charm: pathlib.Path, juju: jubilant.Juju):
+    juju.wait(jubilant.all_blocked, error=lambda status: True)
+
+
+# Purposely trigger a timeout before fetching any status.
+def test_wait_timeout_without_status(charm: pathlib.Path, juju: jubilant.Juju):
+    juju.wait(jubilant.all_active, timeout=0)
+
+
+# def test_restart(charm: pathlib.Path, juju: jubilant.Juju):
+#     """Restart the workload with the restart action."""
+#     juju.run("boo/0", "restart")
+#
+#
+# def test_app_managed_secret_created(charm: pathlib.Path, juju: jubilant.Juju):
+#     """Check that the charm created the app-managed workload password on pebble-ready."""
+#     labels = [secret.label for secret in juju.secrets()]
+#     assert "workload-password" in labels, (
+#         "Expected the charm to create a 'workload-password' app secret on start. "
+#         "Check that the leader unit ran pebble-ready successfully."
+#     )
+#
+#
+# def test_user_secret(charm: pathlib.Path, juju: jubilant.Juju):
+#     """Test that the charm resolves a user-provided api-token secret."""
+#     # Create a user secret with a 'token' key, grant the charm access, and
+#     # point the charm at it.
+#     secret_uri = juju.add_secret("test-api-token", {"token": "shortvalue"})
+#     juju.grant_secret(secret_uri, "boo")
+#     juju.config("boo", {"api-token": secret_uri})
+#     juju.wait(jubilant.all_active)
+#
+#     # The charm logs the length of the token it resolved.
+#     assert "api-token resolved (10 chars)" in juju.debug_log()
+#
+#     # Act — add a new revision of the same secret. Juju notifies the charm with
+#     # a secret-changed event, and the charm re-reads the content.
+#     juju.update_secret(secret_uri, {"token": "a-much-longer-token-value"})
+#     juju.wait(jubilant.all_active)
+#
+#     # Assert — the charm picked up the new revision, not the original one.
+#     assert "api-token resolved (25 chars)" in juju.debug_log()
+#
+#     # Clean up: reset the config option so subsequent tests start clean.
+#     juju.config("boo", reset=["api-token"])
+#     juju.wait(jubilant.all_active)
+#
+#
+# # If you implement boo.get_version in the charm source,
+# # remove the @pytest.mark.skip line to enable this test.
+# # Alternatively, remove this test if you don't need it.
+# @pytest.mark.skip(reason="boo.get_version is not implemented")
+# def test_workload_version_is_set(charm: pathlib.Path, juju: jubilant.Juju):
+#     """Check that the correct version of the workload is running."""
+#     version = juju.status().apps["boo"].version
+#     assert version == "3.14"  # Replace 3.14 by the expected version of the workload.
