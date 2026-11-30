@@ -33,8 +33,8 @@ def test_deploy(charm: pathlib.Path, juju: jubilant.Juju):
 # def test_restart(charm: pathlib.Path, juju: jubilant.Juju):
 #     """Restart the workload with the restart action."""
 #     juju.run("boo/0", "restart")
-# 
-# 
+#
+#
 # def test_app_managed_secret_created(charm: pathlib.Path, juju: jubilant.Juju):
 #     """Check that the charm created the app-managed workload password on pebble-ready."""
 #     labels = [secret.label for secret in juju.secrets()]
@@ -42,8 +42,8 @@ def test_deploy(charm: pathlib.Path, juju: jubilant.Juju):
 #         "Expected the charm to create a 'workload-password' app secret on start. "
 #         "Check that the leader unit ran pebble-ready successfully."
 #     )
-# 
-# 
+#
+#
 # def test_user_secret(charm: pathlib.Path, juju: jubilant.Juju):
 #     """Test that the charm resolves a user-provided api-token secret."""
 #     # Create a user secret with a 'token' key, grant the charm access, and
@@ -52,23 +52,23 @@ def test_deploy(charm: pathlib.Path, juju: jubilant.Juju):
 #     juju.grant_secret(secret_uri, "boo")
 #     juju.config("boo", {"api-token": secret_uri})
 #     juju.wait(jubilant.all_active)
-# 
+#
 #     # The charm logs the length of the token it resolved.
 #     assert "api-token resolved (10 chars)" in juju.debug_log()
-# 
+#
 #     # Act — add a new revision of the same secret. Juju notifies the charm with
 #     # a secret-changed event, and the charm re-reads the content.
 #     juju.update_secret(secret_uri, {"token": "a-much-longer-token-value"})
 #     juju.wait(jubilant.all_active)
-# 
+#
 #     # Assert — the charm picked up the new revision, not the original one.
 #     assert "api-token resolved (25 chars)" in juju.debug_log()
-# 
+#
 #     # Clean up: reset the config option so subsequent tests start clean.
 #     juju.config("boo", reset=["api-token"])
 #     juju.wait(jubilant.all_active)
-# 
-# 
+#
+#
 # # If you implement boo.get_version in the charm source,
 # # remove the @pytest.mark.skip line to enable this test.
 # # Alternatively, remove this test if you don't need it.
