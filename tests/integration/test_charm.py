@@ -56,6 +56,22 @@ def test_wait_error_lambda_error(charm: pathlib.Path, juju: jubilant.Juju):
 def test_wait_timeout_without_status(charm: pathlib.Path, juju: jubilant.Juju):
     juju.wait(jubilant.all_active, timeout=0)
 
+def my_custom_error(status: jubilant.Status) -> bool:
+    database_blocked = True
+    webapp_blocked = False
+
+    if database_blocked or webapp_blocked:
+        logger.error(
+            'Wait error: database blocked=%s, webapp blocked=%s',
+            database_blocked,
+            webapp_blocked,
+        )
+        return True
+ 
+    return False
+
+def test_custom_error(charm: pathlib.Path, juju: jubilant.Juju):
+    juju.wait(jubilant.all_blocked, error=my_custom_error)
 
 # def test_restart(charm: pathlib.Path, juju: jubilant.Juju):
 #     """Restart the workload with the restart action."""
